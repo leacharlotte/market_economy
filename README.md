@@ -1,6 +1,6 @@
 # MIA 2026 · Tutorial 4
 
-[Open the course website](https://leacharlotte.github.io/mia-2026-tutorial-4/)
+[Open the course website](https://leacharlotte.github.io/market_economy/)
 
 A minimal English website containing only the inputs and outputs of the supplied `gini/app.R` and `atr/app.R` Shiny apps, arranged in two tabs.
 
