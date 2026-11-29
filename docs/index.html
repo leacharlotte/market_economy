@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Gini and Lorenz curves, and average and marginal tax rates. MIA 2026, Tutorial 4.">
+  <title>Tutorial 4 · MIA 2026</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="math.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="tabs" role="tablist" aria-label="Shiny applications">
+    <button id="gini-tab" role="tab" aria-selected="true" aria-controls="gini-panel" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M6 17c7 0 11-4 14-12M6 17 20 5"/></svg><span>Gini and Lorenz curves</span></button>
+    <button id="tax-tab" role="tab" aria-selected="false" aria-controls="tax-panel" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M5 16h5v-4h5V7h5"/></svg><span>Average and marginal tax rates</span></button>
+  </div>
+  <section id="gini-panel" role="tabpanel" aria-labelledby="gini-tab">
+    <h1>Gini and Lorenz Curves with Flat Tax and Redistribution</h1>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <p class="help">Enter original (pre-tax) incomes separated by commas. Example: 1, 3, 6, 10</p>
+        <form id="income-form">
+          <label for="incomes">Original incomes:</label>
+          <input id="incomes" type="text" value="1, 3, 6, 10" spellcheck="false">
+          <label for="tax-rate">Flat tax rate (%): <output id="rate-value" for="tax-rate">0</output></label>
+          <input id="tax-rate" type="range" min="0" max="60" value="0" step="1">
+          <div class="range-scale"><span>0</span><span>60</span></div>
+          <label class="check-label" for="redistribute"><input id="redistribute" type="checkbox"><span>Redistribute tax revenue equally (lump-sum transfer)</span></label>
+          <button class="update-button" type="submit">Update</button>
+        </form>
+        <hr>
+        <p class="help">Use the tax slider and transfer box to see how inequality changes between pre-tax, after-tax, and after-tax + transfers.</p>
+      </aside>
+      <div class="results">
+        <section class="result-card" aria-labelledby="summary-title">
+          <h2 id="summary-title">Summary</h2>
+          <div id="gini-summary" aria-live="polite"></div>
+        </section>
+        <section class="result-card" aria-labelledby="pairwise-title">
+          <h3 id="pairwise-title">Pairwise income gaps <span>(pre-tax incomes)</span></h3>
+          <div class="table-scroll"><table id="pairwise-table"></table></div>
+        </section>
+        <section class="result-card chart-card" aria-labelledby="lorenz-title">
+          <h3 id="lorenz-title">Lorenz curves</h3>
+          <div id="lorenz-chart" role="img" aria-label="Lorenz curves"></div>
+          <div class="legend" id="lorenz-legend"><span><i class="line pre"></i>Pre-tax</span><span><i class="line after"></i>After tax</span><span id="transfer-legend" hidden><i class="line transfer"></i>After tax + transfer</span></div>
+        </section>
+      </div>
+    </div>
+  </section>
+  <section id="tax-panel" role="tabpanel" aria-labelledby="tax-tab" hidden>
+    <h1>Average and Marginal Tax Rates</h1>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <label for="tax-income">Taxable Income (CHF):</label>
+        <input id="tax-income" type="number" min="0" step="1000" value="45000">
+        <p class="help">Enter a taxable income. The computation is based on the stylized version of the Swiss tax schedule for singles (see Tutorial 4 Problem 3).</p>
+      </aside>
+      <div class="results">
+        <section class="result-card" aria-labelledby="calculation-title">
+          <h2 id="calculation-title">Calculation</h2>
+          <div class="table-scroll"><table id="tax-table"></table></div>
+        </section>
+        <section class="result-card tax-result-card" aria-labelledby="tax-results-title">
+          <h3 id="tax-results-title">Results</h3>
+          <div id="tax-summary" class="tax-metrics" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
