@@ -21,6 +21,24 @@ function incomeProfiles(){
     ...(state.comparing?[{id:2,values:state.comparisonIncomes,error:state.comparisonError,color:'#c47a35'}]:[])
   ].map(p=>({...p,label:`Profile ${p.id}`,result:p.error?null:M.redistribute(p.values,state.rate,state.transfer)}));
 }
+function lorenzPointTooltips(series,X,Y,left,right,top,bottom,mobile){
+  // Coincident points share one target, including the pre-tax/flat-tax curves.
+  const unique=new Map();
+  for(const s of series)for(const p of s.d.lorenz){
+    const key=`${p.x.toFixed(10)},${p.y.toFixed(10)}`;
+    const description=`${state.comparing?s.profile.label+', ':''}${s.label}`;
+    if(unique.has(key))unique.get(key).descriptions.push(description);
+    else unique.set(key,{...p,descriptions:[description]});
+  }
+  return [...unique.values()].map(p=>{
+    const x=X(p.x),y=Y(p.y),text=`(${num(p.x)}, ${num(p.y)})`;
+    const font=mobile?19:15,width=text.length*font*.6+24,height=font+22;
+    const boxX=Math.max(left,Math.min(right-width,x-width/2));
+    const boxY=y-height-13<top?y+13:y-height-13;
+    const description=`${p.descriptions.join('; ')}. Population share ${num(p.x)}, income share ${num(p.y)}.`;
+    return `<g class="lorenz-point" tabindex="0" role="img" aria-label="${description}"><circle class="point-hit" cx="${x}" cy="${y}" r="10"/><circle class="point-focus" cx="${x}" cy="${y}" r="6"/><g class="point-tooltip" aria-hidden="true" transform="translate(${boxX},${boxY})"><rect width="${width}" height="${height}" rx="6"/><text x="${width/2}" y="${height/2}" text-anchor="middle" dominant-baseline="middle">${text}</text></g></g>`;
+  }).join('');
+}
 function renderLorenz(profiles){
   const series=profiles.flatMap(p=>p.result?[
     {profile:p,d:p.result.before,color:state.comparing?p.color:'#5279bf',label:'Pre-tax',dash:''},
@@ -39,7 +57,7 @@ function renderLorenz(profiles){
   const mobile=window.matchMedia('(max-width:700px)').matches;
   const left=mobile?88:95,size=mobile?310:400,bottom=25+size,right=left+size,center=left+size/2;
   const X=x=>left+x*size,Y=y=>bottom-(y-low)/(high-low)*size;
-  let svg=`<svg viewBox="0 0 ${mobile?440:600} ${mobile?410:500}" aria-hidden="true">`;
+  let svg=`<svg viewBox="0 0 ${mobile?440:600} ${mobile?410:500}" role="group" aria-label="Lorenz curve points">`;
   for(let i=0;i<=4;i++){
     const x=i/4,y=low+(high-low)*i/4;
     svg+=`<line x1="${left}" y1="${Y(y)}" x2="${right}" y2="${Y(y)}" stroke="#e3ebee"/><line x1="${X(x)}" y1="25" x2="${X(x)}" y2="${bottom}" stroke="#edf2f4"/><text x="${X(x)}" y="${bottom+26}" text-anchor="middle">${num(x,2)}</text><text x="${left-12}" y="${Y(y)+5}" text-anchor="end">${num(y,2)}</text>`;
@@ -51,6 +69,7 @@ function renderLorenz(profiles){
       ?`<rect x="${X(p.x)-3.3}" y="${Y(p.y)-3.3}" width="6.6" height="6.6" fill="white" stroke="${s.color}" stroke-width="2"/>`
       :`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.3" fill="white" stroke="${s.color}" stroke-width="2"/>`;
   }
+  svg+=lorenzPointTooltips(series,X,Y,left,right,25,bottom,mobile);
   svg+=`<text x="${center}" y="${bottom+65}" text-anchor="middle" class="axis-title">Cumulative share of population</text><text x="24" y="${25+size/2}" transform="rotate(-90 24 ${25+size/2})" text-anchor="middle" class="axis-title">Cumulative share of income</text></svg>`;
   $('lorenz-chart').innerHTML=svg;
   $('lorenz-chart').setAttribute('aria-label',series.map(s=>`${state.comparing?s.profile.label+', ':''}${s.label}: Gini ${num(s.d.gini)}`).concat(notes).join('. '));
