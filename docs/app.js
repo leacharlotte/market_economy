@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),M=window.LabMath;
-const state={incomes:[1,3,6,10],rate:0,transfer:false,tab:'gini',error:null};
+const state={incomes:[1,3,6,10],comparisonIncomes:[2,4,6,8],comparing:false,rate:0,transfer:false,tab:'gini',error:null,comparisonError:null};
 const num=(value,digits=3)=>value===null||!Number.isFinite(value)?'NA':value.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:digits,useGrouping:false});
 const money=(value,digits=2)=>value.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:digits}).replaceAll(',',' ');
 function selectTab(tab,focus=false){
@@ -15,10 +15,26 @@ for(const t of ['gini','tax']){
 }
 window.addEventListener('hashchange',()=>{if(['#gini','#tax'].includes(location.hash))selectTab(location.hash.slice(1));});
 function path(points,X,Y){return points.map((p,i)=>`${i?'L':'M'}${X(p.x)},${Y(p.y)}`).join(' ');}
-function renderLorenz(r){
-  const series=[{d:r.before,color:'#5279bf',label:'Pre-tax'},{d:r.after,color:'#c47a35',label:'After tax',dash:true},...(r.final?[{d:r.final,color:'#168277',label:'After tax + transfer'}]:[])].filter(s=>s.d.lorenz);
-  $('lorenz-legend').hidden=series.length===0;$('transfer-legend').hidden=!state.transfer;
-  if(!series.length){$('lorenz-chart').innerHTML='';return;}
+function incomeProfiles(){
+  return [
+    {id:1,values:state.incomes,error:state.error,color:'#5279bf'},
+    ...(state.comparing?[{id:2,values:state.comparisonIncomes,error:state.comparisonError,color:'#c47a35'}]:[])
+  ].map(p=>({...p,label:`Profile ${p.id}`,result:p.error?null:M.redistribute(p.values,state.rate,state.transfer)}));
+}
+function renderLorenz(profiles){
+  const series=profiles.flatMap(p=>p.result?[
+    {profile:p,d:p.result.before,color:state.comparing?p.color:'#5279bf',label:'Pre-tax',dash:''},
+    {profile:p,d:p.result.after,color:state.comparing?p.color:'#c47a35',label:'After tax',dash:'7 5'},
+    ...(p.result.final?[{profile:p,d:p.result.final,color:state.comparing?p.color:'#168277',label:'After tax + transfer',dash:state.comparing?'2 5':''}]:[])
+  ].filter(s=>s.d.lorenz):[]);
+  const notes=profiles.filter(p=>p.result&&!p.result.before.lorenz).map(p=>`${state.comparing?p.label+': ':''}The Lorenz curve is undefined when total income is zero.`);
+  $('lorenz-notes').textContent=notes.join(' ');
+  $('lorenz-legend').hidden=series.length===0;
+  $('lorenz-legend').innerHTML=profiles.map(p=>{
+    const items=series.filter(s=>s.profile.id===p.id).map(s=>`<span><i class="line" style="border-color:${s.color};border-top-style:${s.dash==='2 5'?'dotted':s.dash?'dashed':'solid'}"></i>${s.label}</span>`).join('');
+    return items?`<div class="legend-group">${state.comparing?`<strong class="profile-heading profile-${p.id}">${p.label}</strong>`:''}${items}</div>`:'';
+  }).join('');
+  if(!series.length){$('lorenz-chart').innerHTML='';$('lorenz-chart').setAttribute('aria-label',notes.join(' ')||'No valid income profile to display.');return;}
   const all=series.flatMap(s=>s.d.lorenz.map(p=>p.y)),low=Math.min(0,...all),high=Math.max(1,...all);
   const mobile=window.matchMedia('(max-width:700px)').matches;
   const left=mobile?88:95,size=mobile?310:400,bottom=25+size,right=left+size,center=left+size/2;
@@ -30,25 +46,57 @@ function renderLorenz(r){
   }
   svg+=`<path d="M${X(0)},${Y(0)} L${X(1)},${Y(1)}" fill="none" stroke="#9caeb6" stroke-dasharray="6 5" stroke-width="1.5"/>`;
   for(const s of series){
-    svg+=`<path d="${path(s.d.lorenz,X,Y)}" fill="none" stroke="${s.color}" stroke-width="3" ${s.dash?'stroke-dasharray="6 5"':''}/>`;
-    for(const p of s.d.lorenz)svg+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.3" fill="white" stroke="${s.color}" stroke-width="2"/>`;
+    svg+=`<path d="${path(s.d.lorenz,X,Y)}" fill="none" stroke="${s.color}" stroke-width="3" ${s.dash?`stroke-dasharray="${s.dash}"`:''}/>`;
+    for(const p of s.d.lorenz)svg+=state.comparing&&s.profile.id===2
+      ?`<rect x="${X(p.x)-3.3}" y="${Y(p.y)-3.3}" width="6.6" height="6.6" fill="white" stroke="${s.color}" stroke-width="2"/>`
+      :`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.3" fill="white" stroke="${s.color}" stroke-width="2"/>`;
   }
   svg+=`<text x="${center}" y="${bottom+65}" text-anchor="middle" class="axis-title">Cumulative share of population</text><text x="24" y="${25+size/2}" transform="rotate(-90 24 ${25+size/2})" text-anchor="middle" class="axis-title">Cumulative share of income</text></svg>`;
   $('lorenz-chart').innerHTML=svg;
-  $('lorenz-chart').setAttribute('aria-label',series.map(s=>`${s.label}: Gini ${num(s.d.gini)}`).join('. '));
+  $('lorenz-chart').setAttribute('aria-label',series.map(s=>`${state.comparing?s.profile.label+', ':''}${s.label}: Gini ${num(s.d.gini)}`).concat(notes).join('. '));
+}
+function renderProfileSummary(p){
+  const heading=state.comparing?`<h4 class="profile-heading profile-${p.id}">${p.label}</h4>`:'';
+  if(p.error)return `<div class="profile-summary">${heading}<p class="input-error">Please correct the income values for ${p.label.toLowerCase()}.</p></div>`;
+  const r=p.result,sections=[['Pre-tax',r.before],['After flat tax (no transfer)',r.after],...(r.final?[['After flat tax + equal transfer',r.final]]:[])];
+  return `<div class="profile-summary">${heading}<div class="summary-inputs"><div><span>Original (pre-tax) incomes</span><strong class="income-values">${p.values.map(v=>num(v,6)).join(', ')}</strong></div><div><span>Flat tax rate</span><strong>${num(state.rate*100,0)}<small>%</small></strong></div></div><p class="summary-note">${state.transfer?'Tax revenue is redistributed equally as a lump-sum transfer.':'Tax revenue is NOT redistributed (only a flat tax is applied).'}</p><div class="table-scroll"><table class="summary-table" aria-label="${p.label} summary"><thead><tr><th scope="col"></th><th scope="col">Mean income</th><th scope="col">Expected income gap</th><th scope="col">Gini</th></tr></thead><tbody>${sections.map(([label,d],i)=>`<tr class="regime-${i}"><th scope="row">${label}</th><td>${num(d.mean)}</td><td>${d.mean===0?'NA':num(d.gap)}</td><td class="gini-value">${num(d.gini)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function renderPairwise(p){
+  const d=p.result?.before;
+  return !d||d.mean===0?'':'<thead><tr><th scope="col"></th>'+d.values.map((v,i)=>`<th scope="col">Person ${i+1}</th>`).join('')+'</tr></thead><tbody>'+d.gaps.map((row,i)=>`<tr><th scope="row">Person ${i+1}</th>${row.map(v=>`<td>${num(v,3)}</td>`).join('')}</tr>`).join('')+'</tbody>';
 }
 function renderGini(){
   $('rate-value').textContent=num(state.rate*100,0);
   $('tax-rate').style.setProperty('--fill',`${state.rate/0.6*100}%`);
-  if(state.error){$('gini-summary').textContent=state.error;$('pairwise-table').innerHTML='';$('lorenz-chart').innerHTML='';$('lorenz-legend').hidden=true;return;}
-  const r=M.redistribute(state.incomes,state.rate,state.transfer);
-  const sections=[['Pre-tax',r.before],['After flat tax (no transfer)',r.after],...(r.final?[['After flat tax + equal transfer',r.final]]:[])];
-  $('gini-summary').innerHTML=`<div class="summary-inputs"><div><span>Original (pre-tax) incomes</span><strong class="income-values">${state.incomes.map(v=>num(v,6)).join(', ')}</strong></div><div><span>Flat tax rate</span><strong>${num(state.rate*100,0)}<small>%</small></strong></div></div><p class="summary-note">${state.transfer?'Tax revenue is redistributed equally as a lump-sum transfer.':'Tax revenue is NOT redistributed (only a flat tax is applied).'}</p><div class="table-scroll"><table class="summary-table"><thead><tr><th scope="col"></th><th scope="col">Mean income</th><th scope="col">Expected income gap</th><th scope="col">Gini</th></tr></thead><tbody>${sections.map(([label,d],i)=>`<tr class="regime-${i}"><th scope="row">${label}</th><td>${num(d.mean)}</td><td>${d.mean===0?'NA':num(d.gap)}</td><td class="gini-value">${num(d.gini)}</td></tr>`).join('')}</tbody></table></div>`;
-  const d=r.before;
-  $('pairwise-table').innerHTML=d.mean===0?'':'<thead><tr><th scope="col"></th>'+d.values.map((v,i)=>`<th scope="col">Person ${i+1}</th>`).join('')+'</tr></thead><tbody>'+d.gaps.map((row,i)=>`<tr><th scope="row">Person ${i+1}</th>${row.map(v=>`<td>${num(v,3)}</td>`).join('')}</tr>`).join('')+'</tbody>';
-  renderLorenz(r);
+  $('gini-panel').classList.toggle('comparing',state.comparing);
+  $('second-profile').hidden=!state.comparing;
+  $('add-profile').hidden=state.comparing;
+  $('add-profile').setAttribute('aria-expanded',String(state.comparing));
+  $('incomes-label').textContent=state.comparing?'Profile 1 incomes:':'Original incomes:';
+  for(const [input,error] of [['incomes',state.error],['incomes-2',state.comparisonError]]){
+    $(input).setAttribute('aria-invalid',String(Boolean(error)));
+    $(input+'-error').hidden=!error;
+    $(input+'-error').textContent=error||'';
+  }
+  const profiles=incomeProfiles();
+  $('gini-summary').innerHTML=profiles.map(renderProfileSummary).join('');
+  $('pairwise-profile-1').hidden=!state.comparing;
+  $('pairwise-second').hidden=!state.comparing;
+  $('pairwise-table').innerHTML=renderPairwise(profiles[0]);
+  $('pairwise-table').setAttribute('aria-label','Profile 1 pairwise income gaps');
+  $('pairwise-table-2').innerHTML=state.comparing?renderPairwise(profiles[1]):'';
+  $('pairwise-table-2').setAttribute('aria-label','Profile 2 pairwise income gaps');
+  renderLorenz(profiles);
 }
-$('income-form').addEventListener('submit',e=>{e.preventDefault();try{state.incomes=M.parseIncomes($('incomes').value);state.error=null;}catch(error){state.error=error.message;}renderGini();});
+function updateIncomeProfiles(){
+  for(const [input,values,error] of [['incomes','incomes','error'],...(state.comparing?[['incomes-2','comparisonIncomes','comparisonError']]:[])]){
+    try{state[values]=M.parseIncomes($(input).value);state[error]=null;}catch(e){state[error]=e.message;}
+  }
+  renderGini();
+}
+$('income-form').addEventListener('submit',e=>{e.preventDefault();updateIncomeProfiles();});
+$('add-profile').addEventListener('click',()=>{state.comparing=true;updateIncomeProfiles();$('incomes-2').focus();});
+$('remove-profile').addEventListener('click',()=>{state.comparing=false;state.comparisonError=null;renderGini();$('add-profile').focus();});
 $('tax-rate').addEventListener('input',e=>{state.rate=Number(e.target.value)/100;renderGini();});
 $('redistribute').addEventListener('change',e=>{state.transfer=e.target.checked;renderGini();});
 function renderTax(){
@@ -60,5 +108,5 @@ function renderTax(){
   }catch(error){$('tax-table').innerHTML='';$('tax-summary').textContent=error.message;}
 }
 $('tax-income').addEventListener('input',renderTax);
-let resizeFrame;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(!state.error)renderLorenz(M.redistribute(state.incomes,state.rate,state.transfer));});});
+let resizeFrame;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{renderLorenz(incomeProfiles());});});
 renderGini();renderTax();selectTab(location.hash==='#tax'?'tax':'gini');
