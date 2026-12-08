@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Gini and Lorenz curves, and average and marginal tax rates. MIA 2026, Tutorial 4.">
-  <title>Tutorial 4 · MIA 2026</title>
+  <meta name="description" content="Gini and Lorenz curves, average and marginal tax rates, and Laffer and MEB curves. MIA 2026, Tutorials 4 and 5.">
+  <title>Market Economy · MIA 2026</title>
   <link rel="stylesheet" href="styles.css">
   <script src="math.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="laffer.js" defer></script>
 </head>
 <body>
 <main>
   <div class="tabs" role="tablist" aria-label="Shiny applications">
     <button id="gini-tab" role="tab" aria-selected="true" aria-controls="gini-panel" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M6 17c7 0 11-4 14-12M6 17 20 5"/></svg><span>Gini and Lorenz curves</span></button>
     <button id="tax-tab" role="tab" aria-selected="false" aria-controls="tax-panel" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M5 16h5v-4h5V7h5"/></svg><span>Average and marginal tax rates</span></button>
+    <button id="laffer-tab" role="tab" aria-selected="false" aria-controls="laffer-panel" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M5 18C8 4 15 2 20 18"/></svg><span>Laffer and MEB curves</span></button>
   </div>
   <section id="gini-panel" role="tabpanel" aria-labelledby="gini-tab">
     <h1>Gini and Lorenz Curves with Flat Tax and Redistribution</h1>
@@ -76,6 +78,37 @@
         <section class="result-card tax-result-card" aria-labelledby="tax-results-title">
           <h3 id="tax-results-title">Results</h3>
           <div id="tax-summary" class="tax-metrics" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+  <section id="laffer-panel" role="tabpanel" aria-labelledby="laffer-tab" hidden>
+    <h1>Laffer Curve</h1>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <h2>Choose parameters for comparative statics</h2>
+        <p class="help">The baseline Laffer curve uses ε = 0.1 and a = 1.9.</p>
+        <label class="parameter-label" for="laffer-epsilon"><span>Labor supply elasticity (ε):</span><output id="epsilon-value" for="laffer-epsilon">0.10</output></label>
+        <input id="laffer-epsilon" type="range" min="0.1" max="1" value="0.1" step="0.01">
+        <div class="range-scale"><span>0.1</span><span>1.0</span></div>
+        <label class="parameter-label pareto-label" for="laffer-a"><span>Pareto parameter (a):</span><output id="a-value" for="laffer-a">1.9</output></label>
+        <input id="laffer-a" type="range" min="1" max="2.5" value="1.9" step="0.1">
+        <div class="range-scale"><span>1.0</span><span>2.5</span></div>
+      </aside>
+      <div class="results">
+        <section class="result-card laffer-chart-card" aria-label="Laffer and MEB plots">
+          <div class="curve-tabs" role="tablist" aria-label="Laffer application plots">
+            <button id="revenue-view-tab" role="tab" aria-selected="true" aria-controls="revenue-view-panel" tabindex="0">Laffer curve</button>
+            <button id="meb-view-tab" role="tab" aria-selected="false" aria-controls="meb-view-panel" tabindex="-1">MEB curve</button>
+          </div>
+          <p id="laffer-parameters" class="plot-parameters"></p>
+          <div id="revenue-view-panel" role="tabpanel" aria-labelledby="revenue-view-tab"><div id="revenue-chart" class="economic-chart" role="img" aria-label="Laffer curve"></div></div>
+          <div id="meb-view-panel" role="tabpanel" aria-labelledby="meb-view-tab" hidden><div id="meb-chart" class="economic-chart" role="img" aria-label="MEB curve"></div></div>
+          <div class="legend laffer-legend"><span><i class="line baseline"></i>Baseline</span><span><i class="line chosen"></i>Chosen</span></div>
+        </section>
+        <section class="result-card" aria-labelledby="laffer-summary-title">
+          <h2 id="laffer-summary-title">Revenue-maximizing top marginal tax rate</h2>
+          <div id="laffer-summary" class="tax-metrics laffer-metrics" aria-live="polite"></div>
         </section>
       </div>
     </div>

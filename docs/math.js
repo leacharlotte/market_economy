@@ -30,7 +30,19 @@
     const index=income===0?0:Math.max(0,breaks.findIndex((v,i)=>i<rates.length&&income>v&&income<=breaks[i+1]));
     return {income,rows,total,average:income>0?total/income:0,marginal:rates[index],index,net:income-total};
   }
-  const api={breaks,rates,parseIncomes,distribution,redistribute,tax};
+  function laffer(epsilon,a) {
+    if(!Number.isFinite(epsilon)||epsilon<=0||!Number.isFinite(a)||a<=0)throw new Error('Laffer parameters must be positive and finite.');
+    function curve(epsilon,a){
+      const exponent=epsilon*a,tauStar=1/(1+exponent);
+      const points=Array.from({length:501},(_,i)=>{
+        const tau=i/500;
+        return {tau,revenue:tau*Math.pow(1-tau,exponent),meb:tau===1?Infinity:tau/(1-tau)*exponent};
+      });
+      return {epsilon,a,tauStar,revenueStar:tauStar*Math.pow(1-tauStar,exponent),points};
+    }
+    return {baseline:curve(0.1,1.9),chosen:curve(epsilon,a)};
+  }
+  const api={breaks,rates,parseIncomes,distribution,redistribute,tax,laffer};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.LabMath=api;
 })(typeof window!=='undefined'?window:globalThis);

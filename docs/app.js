@@ -1,19 +1,20 @@
 'use strict';
 const $=id=>document.getElementById(id),M=window.LabMath;
+const tabIds=['gini','tax','laffer'];
 const state={incomes:[1,3,6,10],comparisonIncomes:[2,4,6,8],comparing:false,rate:0,transfer:false,tab:'gini',error:null,comparisonError:null};
 const num=(value,digits=3)=>value===null||!Number.isFinite(value)?'NA':value.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:digits,useGrouping:false});
 const money=(value,digits=2)=>value.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:digits}).replaceAll(',',' ');
 function selectTab(tab,focus=false){
   state.tab=tab;
-  for(const t of ['gini','tax']){const active=t===tab;$(t+'-panel').hidden=!active;$(t+'-tab').setAttribute('aria-selected',String(active));$(t+'-tab').tabIndex=active?0:-1;}
+  for(const t of tabIds){const active=t===tab;$(t+'-panel').hidden=!active;$(t+'-tab').setAttribute('aria-selected',String(active));$(t+'-tab').tabIndex=active?0:-1;}
   if(focus)$(tab+'-tab').focus();
   history.replaceState(null,'','#'+tab);
 }
-for(const t of ['gini','tax']){
+for(const t of tabIds){
   $(t+'-tab').addEventListener('click',()=>selectTab(t));
-  $(t+'-tab').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();selectTab(e.key==='Home'?'gini':e.key==='End'?'tax':state.tab==='gini'?'tax':'gini',true);}});
+  $(t+'-tab').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?tabIds.length-1:(tabIds.indexOf(t)+(e.key==='ArrowRight'?1:-1)+tabIds.length)%tabIds.length;selectTab(tabIds[index],true);}});
 }
-window.addEventListener('hashchange',()=>{if(['#gini','#tax'].includes(location.hash))selectTab(location.hash.slice(1));});
+window.addEventListener('hashchange',()=>{if(tabIds.includes(location.hash.slice(1)))selectTab(location.hash.slice(1));});
 function path(points,X,Y){return points.map((p,i)=>`${i?'L':'M'}${X(p.x)},${Y(p.y)}`).join(' ');}
 function incomeProfiles(){
   return [
@@ -128,4 +129,4 @@ function renderTax(){
 }
 $('tax-income').addEventListener('input',renderTax);
 let resizeFrame;window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{renderLorenz(incomeProfiles());});});
-renderGini();renderTax();selectTab(location.hash==='#tax'?'tax':'gini');
+renderGini();renderTax();selectTab(tabIds.includes(location.hash.slice(1))?location.hash.slice(1):'gini');
